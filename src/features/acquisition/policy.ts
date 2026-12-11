@@ -264,6 +264,12 @@ export function releaseScore(item: {
     (lossless ? 12 : 0)
   );
 }
+export const importDeadlineHours = 72;
+/** A finished download Lidarr cannot import is given up this long after it completed (or, if unknown, was grabbed). */
+export function importOverdue(completedAt: number | undefined, added: string | undefined, now = Date.now()) {
+  const since = completedAt ?? Date.parse(added ?? "");
+  return Number.isFinite(since) && now - since >= importDeadlineHours * hour;
+}
 export function retryDelay(attempts: number) {
   return attempts <= 1 ? 6 : attempts === 2 ? 24 : 72;
 }

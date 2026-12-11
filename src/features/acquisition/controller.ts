@@ -41,6 +41,8 @@ import {
   isAbandonedPartial,
   productiveTransfer,
   hoursSince,
+  importOverdue,
+  importDeadlineHours,
 } from "./policy";
 import {
   acquireControllerLease,
@@ -247,14 +249,30 @@ async function replace(
     evidence,
   });
 }
-async function repairImports(items: QueueItem[], apply: boolean) {
-  const candidates=items
+/** Blocklist and delete an unimportable download; search again only if the album is still wanted. */
+async function abandonImport(item: QueueItem, wanted: Set<number>, apply: boolean) {
+  const reason = `No automatic import within ${importDeadlineHours / 24} days of completing`,
+    target = item.albumId && wanted.has(item.albumId) ? targetByAlbum(item.albumId) : undefined;
+  if (target) return replace(item, target, reason, apply);
+  const evidence = { reason, title: item.title };
+  if (!apply) return void intervene({ hash: item.downloadId, action: "cleanup", status: "proposed", evidence });
+  if (!destructiveAllowed()) return void intervene({ hash: item.downloadId, action: "cleanup", status: "deferred", evidence });
+  await blocklistQueue(item);
+  intervene({ hash: item.downloadId, action: "cleanup", status: "applied", evidence });
+}
+async function repairImports(items: QueueItem[], apply: boolean, completedAt: Map<string, number>, wanted: Set<number>) {
+  const failed=items
     .filter((value) =>
       value.trackedDownloadState === "importFailed" ||
       (value.status === 'completed' && value.trackedDownloadState === 'importPending' && Number(value.sizeleft??0)===0) ||
       (value.status === "completed" && value.trackedDownloadStatus === "warning" && Number(value.sizeleft ?? 0) === 0 &&
         value.statusMessages?.some((status) => status.messages?.some((message) => /unable to import automatically/i.test(message))))
     );
+  const candidates: QueueItem[] = [];
+  for (const item of failed) {
+    if (importOverdue(completedAt.get(item.downloadId?.toLowerCase() ?? ""), item.added)) await abandonImport(item, wanted, apply);
+    else candidates.push(item);
+  }
   let saved:Record<string,number>={};
   try{saved=JSON.parse(stateGet('acquisition_import_reviews','{}'))}catch{/* A malformed cursor cannot prevent imports. */}
   const reviewed=new Map(candidates.map(item=>[item.id,Number(saved?.[item.id])||0]));
@@ -669,7 +687,8 @@ export async function runAcquisitionCycle(consumeRequest=false) {
       qbitTorrents(),
       qbitTransfer(),
     ]);
-    const queueItems=await retryBlockedPending(nativeQueueItems,new Set(wanted.map(a=>a.id)),apply);
+    const wantedIds=new Set(wanted.map(a=>a.id));
+    const queueItems=await retryBlockedPending(nativeQueueItems,wantedIds,apply);
     await synchronizeTargets(wanted, queueItems);
     const queueByHash = new Map(
       queueItems
@@ -792,8 +811,13 @@ export async function runAcquisitionCycle(consumeRequest=false) {
     }
     stateSet("acquisition_phase", "repairing");
     await cleanupOrphans(torrents, queueByHash, apply);
-    await cleanupUnmonitoredQueue(queueItems, new Set(wanted.map((item) => item.id)), torrents, apply);
-    await repairImports(queueItems, apply);
+    await cleanupUnmonitoredQueue(queueItems, wantedIds, torrents, apply);
+    await repairImports(
+      queueItems,
+      apply,
+      new Map(torrents.filter((item) => item.completion_on > 0).map((item) => [item.hash.toLowerCase(), item.completion_on * 1_000])),
+      wantedIds,
+    );
     if(apply)await recoverImportedIdentities().catch(error=>console.warn(JSON.stringify({event:'acquisition_identity_recovery_error',error:String(error)})));
     await tune(torrents, apply);
     await cleanupImported(torrents, apply);

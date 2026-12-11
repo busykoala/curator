@@ -81,3 +81,43 @@ test('does not confuse volumes, compilation fragments, or ambiguous generic titl
   assert.equal(matchesAlbum(release,generic,'Queen',{artist:{id:1},albums:[{id:1},{id:2}]}),false);
   assert.equal(matchesAlbum(item('Queen - Greatest Hits III (1981) FLAC'),generic,'Queen',{artist:{id:1},albums:[{id:2}]}),false);
 });
+test('a release whose name continues past the album title is a different album',()=>{
+  const reject=(title:string,target:CatalogAlbum,artist:string)=>assert.equal(matchesAlbum(item(title),target,artist),false,title);
+  reject('Various Artists - Fast Soul Music 2 (2018) [FLAC]',album('Fast Soul Music','2015-01-01'),'Various Artists');
+  reject('Desert Dwellers - 2022 - Breath Portal to Stillness [FLAC]',album('Breath','2022-01-01'),'Desert Dwellers');
+  reject('Ella Fitzgerald & Louis Armstrong - Ella & Louis For Lovers (Deluxe Edition) FLAC',album('Ella and Louis','1956-01-01'),'Ella Fitzgerald');
+  reject('Various Artists - Music to Relax (2025) Mp3 320kbps [PMEDIA]',album('Relax','2004-01-01'),'Various Artists');
+  reject('Various Artists - Old But Gold 60&#039;s (2022) Mp3 320kbps [PMEDIA]',album("60's Gold",'2009-01-01'),'Various Artists');
+  reject('Various Artists - 100 Greatest Movie Hits (2025) Mp3 320kbps',album('100 Movie Hits','2012-01-01'),'Various Artists');
+  reject('Moby - Play The B Sides 2000 ( + 5 bonus track) (FLAC)',album('Play & Play: The B Sides','2000-01-01'),'Moby');
+});
+test('edition, format, year and uploader tags after the album title still match',()=>{
+  const accept=(title:string,target:CatalogAlbum,artist:string)=>assert.equal(matchesAlbum(item(title),target,artist),true,title);
+  accept('Pink Floyd - Discovery 16CD Box Set (2011) [FLAC]',album('Discovery','2011-01-01'),'Pink Floyd');
+  accept('Janis Joplin - The Woodstock Experience 2009 [FLAC] [h33t] - Kitlope',album('The Woodstock Experience','2009-01-01'),'Janis Joplin');
+  accept('All Good Things - 2021 - A Hope In Hell (FLAC)',album('A Hope in Hell','2021-01-01'),'All Good Things');
+  accept('Jon Hopkins [2001] Opalescent [FLAC - OGG - MP3]',album('Opalescent','2001-01-01'),'Jon Hopkins');
+  accept('Massive_Attack-Heligoland-2010-FLAC-GROUP',album('Heligoland','2010-01-01'),'Massive Attack');
+  accept('Cat Stevens On The Road To Findout_ Greatest Hits(Deluxe) 2025.WEB.FLAC',{...album('On the Road to Findout','2025-01-01'),disambiguation:'Greatest Hits'},'Cat Stevens');
+  accept('Sam Cooke - The Man Who Invented Soul (4 CD) (2000, FLAC) vtwin88cube',album('The Man Who Invented Soul','2000-01-01'),'Sam Cooke');
+  accept('Ike and Tina Turner - Proud Mary - The Best Of Ike and Tina Turner (1991) FLAC',album('Proud Mary: The Best of Ike & Tina Turner','1991-01-01'),'Ike & Tina Turner');
+});
+test('an album title containing brackets still matches its own release name',()=>{
+  const target=album('Joe Walsh’s Greatest Hits (Little Did He Know…)','1997-01-01');
+  assert.equal(matchesAlbum(item('Joe Walsh - Joe Walsh’s Greatest Hits (Little Did He Know…) (1997) [FLAC]'),target,'Joe Walsh'),true);
+});
+test('the album type, the artist credit and anniversary editions may follow the title',()=>{
+  assert.ok(matchesAlbum(item('Rodriguez  Searching For Sugar Man  Soundtrack  2012  320Kbps'),{...album('Searching for Sugar Man','2012-01-01'),secondaryTypes:['Soundtrack']},'Rodriguez'));
+  assert.ok(matchesAlbum(item('CURTIS FULLER - BLUES-ETTE CURTIS FULLER_iso'),album('Blues-ette','1959-01-01'),'Curtis Fuller'));
+  assert.ok(matchesAlbum(item('Arlo Guthrie Alice s Restaurant 50th Anniversary (2016) FLAC'),album("Alice's Restaurant",'1967-01-01'),'Arlo Guthrie'));
+  assert.ok(matchesAlbum(item('Jacob Garchik - The Heavens- The Atheist Gospel Trombone Album'),{...album('The Heavens','2012-01-01'),disambiguation:'The Atheist Gospel Trombone Album'},'Jacob Garchik'));
+  assert.equal(matchesAlbum(item('Curtis Fuller - Blues-Ette Part II (1993) [EAC-APE]'),album('Blues-ette','1959-01-01'),'Curtis Fuller'),false);
+  assert.equal(matchesAlbum(item('TOSCA - Suzuki in Dub 2000 (FLAC)'),album('Suzuki','2000-01-01'),'Tosca'),false);
+});
+test('words before the title name a different release; labels in square brackets do not',()=>{
+  assert.equal(matchesAlbum(item('Tosca - Music to Relax (2004) FLAC'),album('Relax','2004-01-01'),'Tosca'),false);
+  assert.equal(matchesAlbum(item('Kid Loco - 1999 - Prelude to a Grand Love Story'),album('A Grand Love Story','1997-01-01'),'Kid Loco'),false);
+  assert.ok(matchesAlbum(item('Jon Hopkins - Singularity [Domino - RUG939D1]-2018'),album('Singularity','2018-01-01'),'Jon Hopkins'));
+  assert.ok(matchesAlbum(item('Pink Floyd - Discovery (16CD Box Set) (2011) [FLAC]'),album('Discovery','2011-01-01'),'Pink Floyd'));
+  assert.ok(matchesAlbum(item('Desert Dwellers - 2022 Breath (FLAC)'),album('Breath','2022-01-01'),'Desert Dwellers'));
+});

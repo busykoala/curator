@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {incompleteExtras,type TorrentFile} from './qbittorrent';
-import {connectivityProbeInterval,needsReplacementSearch,stalledDecision,productiveTransfer,orderImportReviews} from './policy';
+import {connectivityProbeInterval,importOverdue,needsReplacementSearch,stalledDecision,productiveTransfer,orderImportReviews} from './policy';
 import type {AcquisitionTarget,DownloadObservation} from './types';
 import {retainMismatchedQueue} from './lidarr';
 const files:TorrentFile[]=[{index:0,name:'01.mp3',size:1000,progress:1,priority:1},{index:1,name:'Folder.jpg',size:500,progress:.5,priority:1},{index:2,name:'Album.nfo',size:100,progress:0,priority:1}];
@@ -56,4 +56,13 @@ test('advertised peers cannot keep a byte-stalled transfer productive or exempt 
  assert.equal(productiveTransfer(.1,0,target.last_progress_at),false);
  assert.equal(productiveTransfer(.1,100,target.last_progress_at),true);
  assert.equal(productiveTransfer(.1,0,new Date(Date.now()-60000).toISOString()),true);
+});
+test('a finished download that cannot be imported is abandoned three days after completing',()=>{
+  const now=Date.parse('2026-12-11T20:00:00Z'),hours=(n:number)=>now-n*3600_000;
+  assert.equal(importOverdue(hours(71),undefined,now),false);
+  assert.equal(importOverdue(hours(72),undefined,now),true);
+  // Without a completion time (payload already gone), the grab time decides.
+  assert.equal(importOverdue(undefined,new Date(hours(80)).toISOString(),now),true);
+  assert.equal(importOverdue(undefined,new Date(hours(10)).toISOString(),now),false);
+  assert.equal(importOverdue(undefined,undefined,now),false);
 });

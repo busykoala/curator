@@ -78,13 +78,12 @@ export function matchesAlbum(item: Release, album: CatalogAlbum, artist: string,
   for(const [expected,actual] of [[/\bbroadway\b/i,/\bbroadway\b/i],[/\bcast\s+recording\b/i,/\bcast\b/i],[/\bspoken\s+word\b/i,/\bspoken\s+word\b/i]])
     if(expected.test(album.title)&&!actual.test(raw))return false;
   const knownTitles=[album.title,album.disambiguation??'',...(album.releases??[]).flatMap(r=>[r.title,r.disambiguation??''])];
-  const technical=new Set([...technicalDescriptors,...'album plus bonus track tracks limited sacd eac web mqa dsd'.split(' ')]);
   for(const part of raw.matchAll(/\(([^)]*)\)/g)){
     const content=key(part[1]);
     if(knownTitles.some(t=>key(t).includes(content)))continue;
     // Parentheses often carry a different release identity, not harmless
     // formatting. Only known edition/format/year descriptors can be discarded.
-    if(significant(part[1]).some(w=>!technical.has(w)&&!/^\d+(?:st|nd|rd|th|bit|kbps|khz)?$/.test(w)))return false;
+    if(!significant(part[1]).every(descriptor))return false;
   }
   for (const variant of ["instrumental", "karaoke", "tribute", "live", "remix", "acoustic", "meditation"]){
     const suffix=variant==='remix'?'(?:es|ed)?':'s?';
@@ -106,15 +105,67 @@ export function matchesAlbum(item: Release, album: CatalogAlbum, artist: string,
     if (!year || !titleWords.includes(year)) return false;
   }
   if (key(album.title) === key(artist) && (!album.releaseDate || !titleWords.includes(album.releaseDate.slice(0, 4)))) return false;
-  const rawKey = " " + key(raw) + " ";
-  return [album.title, ...(album.releases ?? []).map(r => r.title)].some(alias => {
+  const rawKey = " " + key(raw) + " ", stream = titleStream(raw);
+  const unbracketed = significant(raw.replace(/\([^)]*\)?|\[[^\]]*\]?|\{[^}]*\}?/g, " "));
+  // Words that may follow the album phrase: its own title words, type and credit.
+  const titleVocabulary = new Set(unique([...knownTitles, ...(album.secondaryTypes ?? []), artist]).flatMap(significant));
+  return unique([album.title, ...(album.releases ?? []).map(r => r.title)]).some(alias => {
     if (expectedVolumes && volumes(alias) !== expectedVolumes) return false;
-    const required = significant(alias).filter(w => !artistSet.has(w));
+    const phrase = significant(alias), required = phrase.filter(w => !artistSet.has(w));
     if (!required.length) return rawKey.includes(" " + key(alias) + " ");
-    return required.every(w => titleWords.includes(w)) &&
-      // At least one distinctive album phrase must remain contiguous.
-      (rawKey.includes(" " + key(alias) + " ") || required.length >= 3 || required.join(" ") === "s m2");
+    // "Fast Soul Music 2", "Music to Relax" and "Breath [Portal to Stillness]"
+    // contain a shorter album's title but name a different release.
+    if (boundedPhrase(stream, phrase, titleVocabulary, artistSet)) return true;
+    // Reordered credits can scatter a long title, but only when nothing else
+    // in the name could identify a different release.
+    return required.length >= 3 && onlyTitleWords([...unbracketed], phrase, artistSet);
   });
+}
+const unique = (values: string[]) => [...new Set(values)];
+const segmentBreak = "|";
+/** Significant words of a release name; brackets and dashes next to a space become segment breaks. */
+function titleStream(raw: string) {
+  return raw.split(/[()[\]{}]|\s[-–—]+\s*|[-–—]+\s/).flatMap(part => [segmentBreak, ...significant(part)]);
+}
+const editionWords = new Set([...technicalDescriptors, ..."album plus bonus track tracks limited sacd eac web mqa dsd box set disc discs disk cds hdcd hdtracks hi res hires lossless rip explicit reissue delux".split(" ")]);
+/** Edition, format and year words that never name a different release. */
+function editionWord(word: string) {
+  return editionWords.has(word) || /^(?:19|20)\d{2}$/.test(word) ||
+    /^\d+(?:cd|cds|lp|lps|discs?|bit|kbps|khz|hz|st|nd|rd|th)$/.test(word) || /^(?:16|24|32|44|48|88|96|176|192|320|v0|v2)$/.test(word);
+}
+/** Parenthesised descriptors may also carry plain numbers such as disc counts. */
+const descriptor = (word: string) => editionWord(word) || /^\d+$/.test(word);
+/**
+ * The album phrase (which may itself span brackets) must open its segment,
+ * unless the segment opens with the credit or only edition words precede it,
+ * and must end its segment or be followed by an edition or title word.
+ * Following square-bracket segments usually carry labels, catalogue numbers
+ * or sources, so they are not evidence of another release.
+ */
+function boundedPhrase(stream: string[], phrase: string[], titleVocabulary: Set<string>, credit: Set<string>) {
+  for (let start = 0; start < stream.length; start++) {
+    if (stream[start] === segmentBreak) continue;
+    const opening = stream.lastIndexOf(segmentBreak, start) + 1;
+    if (!credit.has(stream[opening]) && !stream.slice(opening, start).every(editionWord)) continue;
+    let position = start, matched = 0;
+    while (matched < phrase.length && position < stream.length) {
+      if (stream[position] === segmentBreak && matched > 0) { position++; continue; }
+      if (stream[position] !== phrase[matched]) break;
+      position++; matched++;
+    }
+    if (matched < phrase.length) continue;
+    const next = stream[position];
+    if (next === undefined || next === segmentBreak || titleVocabulary.has(next) || editionWord(next)) return true;
+  }
+  return false;
+}
+function onlyTitleWords(remaining: string[], phrase: string[], artist: Set<string>) {
+  for (const word of phrase) {
+    const index = remaining.indexOf(word);
+    if (index < 0) return false;
+    remaining.splice(index, 1);
+  }
+  return remaining.every(word => artist.has(word) || editionWord(word));
 }
 
 export function repairedTitle(item: Release, album: CatalogAlbum, artist: string) {
