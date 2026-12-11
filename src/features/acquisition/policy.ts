@@ -68,7 +68,7 @@ export function isPriorityTarget(
   target: Pick<AcquisitionTarget, "origin" | "created_at">,
   now = Date.now(),
 ) {
-  if (target.origin !== "migration") return true;
+  if (target.origin === "user") return true;
   const created = new Date(
     target.created_at.endsWith("Z")
       ? target.created_at
@@ -80,14 +80,15 @@ export function orderSearchTargets(
   values: AcquisitionTarget[],
   now = Date.now(),
 ) {
+  // Discovery albums are optional; they never go ahead of wanted albums.
   const rank = (target: AcquisitionTarget) =>
     target.origin === "user"
       ? 0
-      : target.origin === "playlist"
-        ? 1
-        : isPriorityTarget(target, now)
+      : !isPriorityTarget(target, now)
+        ? 3
+        : target.origin === "playlist"
           ? 2
-          : 3;
+          : 1;
   const time = (value?: string | null) =>
     value
       ? new Date(
