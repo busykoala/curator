@@ -66,12 +66,11 @@ test('a finished download that cannot be imported is abandoned three days after 
   assert.equal(importOverdue(undefined,new Date(hours(10)).toISOString(),now),false);
   assert.equal(importOverdue(undefined,undefined,now),false);
 });
-test('RuTracker downloads keep seeding until four more people completed them',()=>{
+test('RuTracker downloads keep seeding for 30 days after completing',()=>{
   assert.equal(seedingObligation('http://bt3.t-ru.org/ann?pk=abc'),true);
   assert.equal(seedingObligation('udp://tracker.opentrackr.org:1337/announce'),false);
   assert.equal(seedingObligation(''),false);
-  assert.equal(seedingDone(10,13),false);
-  assert.equal(seedingDone(10,14),true);
-  assert.equal(seedingDone(undefined,14),false);
-  assert.equal(seedingDone(10,undefined),false);
+  const now=Date.parse('2026-12-12T12:00:00Z'),days=(n:number)=>now-n*86_400_000;
+  assert.equal(seedingDone(days(29),now),false);
+  assert.equal(seedingDone(days(30),now),true);
 });

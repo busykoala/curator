@@ -253,23 +253,10 @@ async function replace(
     evidence,
   });
 }
-/**
- * A torrent from a tracker with seeding rules (RuTracker) stays until the
- * tracker reports enough completions since Curator first considered removing
- * it. Without completion counts the obligation cannot be shown met, so it stays.
- */
+/** Torrents from trackers with seeding rules (RuTracker) seed for a fixed period after completing. */
 async function owesSeeding(item: Torrent) {
-  const trackers = (await torrentTrackers(item.hash)).filter((row) => seedingObligation(row.url));
-  if (!trackers.length) return false;
-  const counts = trackers.map((row) => row.num_downloaded).filter((count) => count >= 0),
-    current = counts.length ? Math.max(...counts) : undefined,
-    key = `seed_baseline:${item.hash.toLowerCase()}`,
-    baseline = stateGet(key);
-  if (!baseline) {
-    if (current != null) stateSet(key, String(current));
-    return true;
-  }
-  return !seedingDone(Number(baseline), current);
+  if (seedingDone(item.completion_on * 1_000)) return false;
+  return (await torrentTrackers(item.hash)).some((row) => seedingObligation(row.url));
 }
 /** Blocklist an unimportable download and search again if the album is still wanted; seeding obligations keep the torrent. */
 async function abandonImport(item: QueueItem, wanted: Set<number>, apply: boolean, torrent?: Torrent) {
