@@ -264,6 +264,15 @@ export function releaseScore(item: {
     (lossless ? 12 : 0)
   );
 }
+/** RuTracker asks members to seed each download until 3–4 more people completed it. */
+export const seedCompletionsOwed = 4;
+export function seedingObligation(tracker: string) {
+  return /(?:^|[/.])t-ru\.org\b|rutracker/i.test(tracker);
+}
+/** Completions are the tracker's count when Curator first saw the torrent finished, and now. */
+export function seedingDone(baseline: number | undefined, current: number | undefined) {
+  return baseline != null && current != null && current - baseline >= seedCompletionsOwed;
+}
 export const importDeadlineHours = 72;
 /** A finished download Lidarr cannot import is given up this long after it completed (or, if unknown, was grabbed). */
 export function importOverdue(completedAt: number | undefined, added: string | undefined, now = Date.now()) {

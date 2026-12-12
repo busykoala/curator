@@ -99,7 +99,8 @@ export async function reserveSearch(kind:string,indexerIds?:number[],limits?:Req
   }).immediate();
 }
 export const searchAlbums=(ids:number[])=>ids.length?call("/command",{method:"POST",body:JSON.stringify({name:"AlbumSearch",albumIds:ids})}):Promise.resolve();
-export async function blocklistQueue(item:QueueItem){return call(`/queue/${item.id}?removeFromClient=true&blocklist=true&skipRedownload=false&changeCategory=false`,{method:"DELETE"})}
+/** Blocklist a queued release; keepSeeding leaves the torrent in the client for seeding obligations. */
+export async function blocklistQueue(item:QueueItem,keepSeeding=false){return call(`/queue/${item.id}?removeFromClient=${!keepSeeding}&blocklist=true&skipRedownload=false&changeCategory=false`,{method:"DELETE"})}
 // Ignore a proven wrong catalogue mapping without deleting, moving, marking
 // imported, or globally blocklisting a legitimate studio-album payload.
 export const retainMismatchedQueue=(item:QueueItem)=>call(`/queue/${item.id}?removeFromClient=false&blocklist=false&skipRedownload=true&changeCategory=false`,{method:'DELETE'});

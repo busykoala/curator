@@ -78,7 +78,11 @@ export function matchesAlbum(item: Release, album: CatalogAlbum, artist: string,
   for(const [expected,actual] of [[/\bbroadway\b/i,/\bbroadway\b/i],[/\bcast\s+recording\b/i,/\bcast\b/i],[/\bspoken\s+word\b/i,/\bspoken\s+word\b/i]])
     if(expected.test(album.title)&&!actual.test(raw))return false;
   const knownTitles=[album.title,album.disambiguation??'',...(album.releases??[]).flatMap(r=>[r.title,r.disambiguation??''])];
+  // Once a year or audio format appears outside brackets the title is over;
+  // later brackets carry tracker metadata such as "(Trip-Hop) (tracks+.cue)".
+  const titleEnd=raw.replace(/\([^)]*\)/g,m=>' '.repeat(m.length)).search(/\b(?:19|20)\d{2}\b|\b(?:flac|mp3|alac|ape|wavpack|aac|ogg|lossless)\b/i);
   for(const part of raw.matchAll(/\(([^)]*)\)/g)){
+    if(titleEnd>=0&&part.index>titleEnd)continue;
     const content=key(part[1]);
     if(knownTitles.some(t=>key(t).includes(content)))continue;
     // Parentheses often carry a different release identity, not harmless
@@ -127,7 +131,7 @@ const segmentBreak = "|";
 function titleStream(raw: string) {
   return raw.split(/[()[\]{}]|\s[-–—]+\s*|[-–—]+\s/).flatMap(part => [segmentBreak, ...significant(part)]);
 }
-const editionWords = new Set([...technicalDescriptors, ..."album plus bonus track tracks limited sacd eac web mqa dsd box set disc discs disk cds hdcd hdtracks hi res hires lossless rip explicit reissue delux".split(" ")]);
+const editionWords = new Set([...technicalDescriptors, ..."album plus bonus track tracks limited sacd eac web mqa dsd box set disc discs disk cds hdcd hdtracks hi res hires lossless rip explicit reissue delux usa fr de es sp jp nl br ca au".split(" ")]);
 /** Edition, format and year words that never name a different release. */
 function editionWord(word: string) {
   return editionWords.has(word) || /^(?:19|20)\d{2}$/.test(word) ||

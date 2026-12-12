@@ -21,6 +21,7 @@ import {
   removeTorrent,
   setPreferences,
   topPriority,
+  torrentTrackers,
   type Torrent,
 } from "./qbittorrent";
 import {
@@ -43,6 +44,8 @@ import {
   hoursSince,
   importOverdue,
   importDeadlineHours,
+  seedingDone,
+  seedingObligation,
 } from "./policy";
 import {
   acquireControllerLease,
@@ -211,6 +214,7 @@ async function replace(
   target: AcquisitionTarget,
   reason: string,
   apply: boolean,
+  keepSeeding = false,
 ) {
   const evidence = { reason, title: item.title };
   if (!apply) {
@@ -233,7 +237,7 @@ async function replace(
     });
     return;
   }
-  await blocklistQueue(item);
+  await blocklistQueue(item, keepSeeding);
   recordSourceOutcomeOnce(target, "replacement",target.download_hash??item.downloadId??'', { reason, guid:target.last_release_guid });
   updateTarget(target.id, {
     status: "pending",
@@ -249,18 +253,36 @@ async function replace(
     evidence,
   });
 }
-/** Blocklist and delete an unimportable download; search again only if the album is still wanted. */
-async function abandonImport(item: QueueItem, wanted: Set<number>, apply: boolean) {
+/**
+ * A torrent from a tracker with seeding rules (RuTracker) stays until the
+ * tracker reports enough completions since Curator first saw it finished.
+ */
+async function owesSeeding(item: Torrent) {
+  const trackers = (await torrentTrackers(item.hash)).filter((row) => seedingObligation(row.url));
+  if (!trackers.length) return false;
+  const counts = trackers.map((row) => row.num_downloaded).filter((count) => count >= 0),
+    current = counts.length ? Math.max(...counts) : undefined,
+    key = `seed_baseline:${item.hash.toLowerCase()}`,
+    baseline = stateGet(key);
+  if (!baseline) {
+    if (current != null) stateSet(key, String(current));
+    return true;
+  }
+  return !seedingDone(Number(baseline), current);
+}
+/** Blocklist an unimportable download and search again if the album is still wanted; seeding obligations keep the torrent. */
+async function abandonImport(item: QueueItem, wanted: Set<number>, apply: boolean, torrent?: Torrent) {
   const reason = `No automatic import within ${importDeadlineHours / 24} days of completing`,
-    target = item.albumId && wanted.has(item.albumId) ? targetByAlbum(item.albumId) : undefined;
-  if (target) return replace(item, target, reason, apply);
-  const evidence = { reason, title: item.title };
+    target = item.albumId && wanted.has(item.albumId) ? targetByAlbum(item.albumId) : undefined,
+    keepSeeding = Boolean(torrent && torrent.progress >= 1 && await owesSeeding(torrent));
+  if (target) return replace(item, target, reason, apply, keepSeeding);
+  const evidence = { reason, title: item.title, keepSeeding };
   if (!apply) return void intervene({ hash: item.downloadId, action: "cleanup", status: "proposed", evidence });
   if (!destructiveAllowed()) return void intervene({ hash: item.downloadId, action: "cleanup", status: "deferred", evidence });
-  await blocklistQueue(item);
+  await blocklistQueue(item, keepSeeding);
   intervene({ hash: item.downloadId, action: "cleanup", status: "applied", evidence });
 }
-async function repairImports(items: QueueItem[], apply: boolean, completedAt: Map<string, number>, wanted: Set<number>) {
+async function repairImports(items: QueueItem[], apply: boolean, torrents: Map<string, Torrent>, wanted: Set<number>) {
   const failed=items
     .filter((value) =>
       value.trackedDownloadState === "importFailed" ||
@@ -270,7 +292,8 @@ async function repairImports(items: QueueItem[], apply: boolean, completedAt: Ma
     );
   const candidates: QueueItem[] = [];
   for (const item of failed) {
-    if (importOverdue(completedAt.get(item.downloadId?.toLowerCase() ?? ""), item.added)) await abandonImport(item, wanted, apply);
+    const torrent = torrents.get(item.downloadId?.toLowerCase() ?? "");
+    if (importOverdue(torrent?.completion_on ? torrent.completion_on * 1_000 : undefined, item.added)) await abandonImport(item, wanted, apply, torrent);
     else candidates.push(item);
   }
   let saved:Record<string,number>={};
@@ -402,6 +425,7 @@ async function cleanupOrphans(
     ) continue;
     const ageDays = (Date.now() - item.completion_on * 1_000) / 86_400_000;
     if (item.ratio < settings.seedRatio && ageDays < settings.seedDays) continue;
+    if (await owesSeeding(item)) continue;
     const evidence = {
       reason: "Completed torrent is no longer tracked by Lidarr; payload preserved",
       ratio: item.ratio,
@@ -635,6 +659,7 @@ async function cleanupImported(torrents: Torrent[], apply: boolean) {
     if (!item || item.progress < 1) continue;
     const age = (Date.now() - item.completion_on * 1000) / 86_400_000;
     if (item.ratio < settings.seedRatio && age < settings.seedDays) continue;
+    if (await owesSeeding(item)) continue;
     const evidence = { ratio: item.ratio, age };
     if (!apply) {
       intervene({
@@ -815,7 +840,7 @@ export async function runAcquisitionCycle(consumeRequest=false) {
     await repairImports(
       queueItems,
       apply,
-      new Map(torrents.filter((item) => item.completion_on > 0).map((item) => [item.hash.toLowerCase(), item.completion_on * 1_000])),
+      new Map(torrents.map((item) => [item.hash.toLowerCase(), item])),
       wantedIds,
     );
     if(apply)await recoverImportedIdentities().catch(error=>console.warn(JSON.stringify({event:'acquisition_identity_recovery_error',error:String(error)})));

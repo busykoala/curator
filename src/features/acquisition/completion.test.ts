@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {incompleteExtras,type TorrentFile} from './qbittorrent';
-import {connectivityProbeInterval,importOverdue,needsReplacementSearch,stalledDecision,productiveTransfer,orderImportReviews} from './policy';
+import {connectivityProbeInterval,importOverdue,seedingDone,seedingObligation,needsReplacementSearch,stalledDecision,productiveTransfer,orderImportReviews} from './policy';
 import type {AcquisitionTarget,DownloadObservation} from './types';
 import {retainMismatchedQueue} from './lidarr';
 const files:TorrentFile[]=[{index:0,name:'01.mp3',size:1000,progress:1,priority:1},{index:1,name:'Folder.jpg',size:500,progress:.5,priority:1},{index:2,name:'Album.nfo',size:100,progress:0,priority:1}];
@@ -65,4 +65,13 @@ test('a finished download that cannot be imported is abandoned three days after 
   assert.equal(importOverdue(undefined,new Date(hours(80)).toISOString(),now),true);
   assert.equal(importOverdue(undefined,new Date(hours(10)).toISOString(),now),false);
   assert.equal(importOverdue(undefined,undefined,now),false);
+});
+test('RuTracker downloads keep seeding until four more people completed them',()=>{
+  assert.equal(seedingObligation('http://bt3.t-ru.org/ann?pk=abc'),true);
+  assert.equal(seedingObligation('udp://tracker.opentrackr.org:1337/announce'),false);
+  assert.equal(seedingObligation(''),false);
+  assert.equal(seedingDone(10,13),false);
+  assert.equal(seedingDone(10,14),true);
+  assert.equal(seedingDone(undefined,14),false);
+  assert.equal(seedingDone(10,undefined),false);
 });

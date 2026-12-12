@@ -121,3 +121,15 @@ test('words before the title name a different release; labels in square brackets
   assert.ok(matchesAlbum(item('Pink Floyd - Discovery (16CD Box Set) (2011) [FLAC]'),album('Discovery','2011-01-01'),'Pink Floyd'));
   assert.ok(matchesAlbum(item('Desert Dwellers - 2022 Breath (FLAC)'),album('Breath','2022-01-01'),'Desert Dwellers'));
 });
+test('RuTracker genre and format tags after the year or format are release metadata',()=>{
+  const target=album('Heligoland','2010-02-08'),artist='Massive Attack';
+  assert.ok(matchesAlbum(item('Massive Attack - Heligoland - 2010, FLAC (Trip-Hop) (tracks) [3LP] [24/96]'),target,artist));
+  assert.ok(matchesAlbum(item('Massive Attack - Heligoland - 2010, FLAC , lossless (Trip Hop) (Japanese Edition) (tracks+.cue)'),target,artist));
+  assert.equal(matchesAlbum(item('Massive Attack - Bullet Boy, Heligoland - 2005-2010, FLAC , lossless (Trip Hop) (bonus edition) (tracks) [WEB]'),target,artist),false);
+  // Brackets inside the title area still identify the release.
+  assert.equal(matchesAlbum(item('Massive Attack - Heligoland (Remix Sessions) - 2010, FLAC (Trip-Hop) (tracks)'),target,artist),false);
+});
+test('a country code after the title is an edition note',()=>{
+  assert.ok(matchesAlbum(item('Mylene Farmer Anamorphosee FR CD FLAC 1995 DeVOiD'),album('Anamorphosée','1995-01-01'),'Mylène Farmer'));
+  assert.equal(matchesAlbum(item('Bob Marley & The Wailers - Kaya 40'),album('Kaya','1978-01-01'),'Bob Marley & The Wailers'),false);
+});
