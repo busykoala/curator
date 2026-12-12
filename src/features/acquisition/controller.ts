@@ -255,7 +255,8 @@ async function replace(
 }
 /**
  * A torrent from a tracker with seeding rules (RuTracker) stays until the
- * tracker reports enough completions since Curator first saw it finished.
+ * tracker reports enough completions since Curator first considered removing
+ * it. Without completion counts the obligation cannot be shown met, so it stays.
  */
 async function owesSeeding(item: Torrent) {
   const trackers = (await torrentTrackers(item.hash)).filter((row) => seedingObligation(row.url));

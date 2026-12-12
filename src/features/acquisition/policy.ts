@@ -269,7 +269,7 @@ export const seedCompletionsOwed = 4;
 export function seedingObligation(tracker: string) {
   return /(?:^|[/.])t-ru\.org\b|rutracker/i.test(tracker);
 }
-/** Completions are the tracker's count when Curator first saw the torrent finished, and now. */
+/** Completions are the tracker's count when Curator first considered removing the torrent, and now. */
 export function seedingDone(baseline: number | undefined, current: number | undefined) {
   return baseline != null && current != null && current - baseline >= seedCompletionsOwed;
 }
