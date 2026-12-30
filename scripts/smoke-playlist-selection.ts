@@ -14,7 +14,7 @@ async function main(){
   const kubeconfig=process.env.PLAYLIST_EVAL_KUBECONFIG;if(!kubeconfig)throw Error('Set PLAYLIST_EVAL_KUBECONFIG to read the existing cluster AI credential');
   const secret=JSON.parse(execFileSync('kubectl',['--kubeconfig',kubeconfig,'-n','music-server','get','secret','music-server-secrets','-o','json'],{encoding:'utf8'}));
   const key=Buffer.from(secret.data.CURATOR_AI_API_KEY,'base64').toString('utf8');
-  const client=new CuratorAiClient({apiKey:key,baseURL:process.env.PLAYLIST_EVAL_AI_URL??'https://inference.blizzard.busykoala.io/v1',model:'curator'});
+  const client=new CuratorAiClient({apiKey:key,baseURL:process.env.PLAYLIST_EVAL_AI_URL??'https://inference.blizzard.busykoala.io/v1',model:'general'});
   const baseline=process.env.PLAYLIST_EVAL_FIXTURE??'delivery/playlist-renewal/baseline/production-current-selections.json';
   const fixture=JSON.parse(await readFile(baseline,'utf8'));
   const definition={id:6,category:'discovery',name:'Melodic Techno Radar smoke',ownerUserId:3,intent:'Melodic techno and ambient techno. Hypnotic rather than festival EDM.',
@@ -38,7 +38,7 @@ async function main(){
     artistVariety:result.items.every(track=>result.items.filter(other=>other.artist===track.artist).length<=plan.evaluation.diversityLimits!.artist),
     albumVariety:result.items.every(track=>result.items.filter(other=>other.artist===track.artist&&other.album===track.album).length<=plan.evaluation.diversityLimits!.album)};
   const report={at:new Date().toISOString(),scope:'Live selection-stage smoke only; fixed intent, existing model metadata, no listening history, no native playability proof, no publication',fixture:baseline,
-    fixtureHash:fixture.fixtureHash,model:'curator',planEvaluation:plan.evaluation,durationMs:Date.now()-started,checks,attempts,...result};
+    fixtureHash:fixture.fixtureHash,model:'general',planEvaluation:plan.evaluation,durationMs:Date.now()-started,checks,attempts,...result};
   const output='delivery/playlist-renewal/live-smoke';await mkdir(output,{recursive:true});await writeFile(output+'/selection-techno.json',JSON.stringify(report,null,2));
   console.log(JSON.stringify({durationMs:report.durationMs,checks,usage:result.detail.usage,repair:result.detail.repair,tools:result.detail.tools.map(tool=>tool.name),songs:result.items.map(item=>`${item.artist} — ${item.title}`)}));
   if(Object.values(checks).some(passed=>!passed))process.exitCode=1;

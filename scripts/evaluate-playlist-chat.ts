@@ -12,7 +12,7 @@ if(process.env.PLAYLIST_EVAL_KUBECONFIG){
   const kubectl=(args:string[])=>execFileSync("kubectl",["--kubeconfig",process.env.PLAYLIST_EVAL_KUBECONFIG!,"-n","music-server",...args],{encoding:"utf8",maxBuffer:64*1024*1024});
   const secret=JSON.parse(kubectl(["get","secret","music-server-secrets","-o","json"]));
   if(!secret.data?.CURATOR_AI_API_KEY)throw new Error("Cluster secret contains no AI credential.");
-  credentials={apiKey:Buffer.from(secret.data.CURATOR_AI_API_KEY,"base64").toString("utf8"),baseURL:process.env.PLAYLIST_EVAL_AI_URL??"https://inference.blizzard.busykoala.io/v1",model:process.env.CURATOR_AI_MODEL??"curator"};
+  credentials={apiKey:Buffer.from(secret.data.CURATOR_AI_API_KEY,"base64").toString("utf8"),baseURL:process.env.PLAYLIST_EVAL_AI_URL??"https://inference.blizzard.busykoala.io/v1",model:process.env.CURATOR_AI_MODEL??"general"};
   const script="const db=require('better-sqlite3')('/app/data/curator.sqlite',{readonly:true});console.log(JSON.stringify(db.prepare(\"SELECT f.id fileId,f.artist_name artist,f.album_name album,f.tags_json tagsJson,coalesce(p.profile_json,'{}') profileJson FROM files f LEFT JOIN track_profiles p ON p.file_id=f.id AND p.status='complete' WHERE f.status='written' ORDER BY f.id\").all()))";
   metadata=kubectl(["exec","deployment/music-curator","-c","music-curator","--","node","-e",script]);
 }else{

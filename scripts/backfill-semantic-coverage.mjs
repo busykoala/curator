@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
 
-const db=new Database(process.env.CURATOR_DB_PATH||"/app/data/curator.sqlite"),aiBase=(process.env.CURATOR_AI_BASE_URL||"http://inference-api.inference.svc.cluster.local:8080/v1").replace(/\/+$/,""),aiKey=process.env.CURATOR_AI_API_KEY||"",aiModel=process.env.CURATOR_AI_MODEL||"curator";
+const db=new Database(process.env.CURATOR_DB_PATH||"/app/data/curator.sqlite"),aiBase=(process.env.CURATOR_AI_BASE_URL||"http://inference-api.inference.svc.cluster.local:8080/v1").replace(/\/+$/,""),aiKey=process.env.CURATOR_AI_API_KEY||"",aiModel=process.env.CURATOR_AI_MODEL||"general";
 const dryRun=process.argv.includes("--dry-run"),limitArg=process.argv.find(value=>value.startsWith("--limit=")),limit=limitArg?Number(limitArg.slice(8)):Infinity,concurrency=Math.max(1,Math.min(6,Number(process.env.SEMANTIC_BACKFILL_CONCURRENCY||1)));
 const schema={type:"object",additionalProperties:false,required:["status","confidence","genres","styles","moods","scenes"],properties:{status:{type:"string",enum:["confident","uncertain","conflicting"]},confidence:{type:"number",minimum:0,maximum:1},genres:{type:"array",items:{type:"string"},minItems:1,maxItems:2},styles:{type:"array",items:{type:"string"},minItems:1,maxItems:3},moods:{type:"array",items:{type:"string"},minItems:1,maxItems:3},scenes:{type:"array",items:{type:"string"},minItems:1,maxItems:2}}};
 const text=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();

@@ -40,7 +40,7 @@ async function main(): Promise<void> {
   const inputPath = process.argv[2] ?? "/app/data/credit-representatives-2.json";
   const outputPath = process.argv[3] ?? "/app/data/credit-alias-resolutions.json";
   const audit = firstJson(readFileSync(inputPath, "utf8"));
-  const model = process.env.CURATOR_AI_MODEL || "curator";
+  const model = process.env.CURATOR_AI_MODEL || "general";
   const client = new CuratorAiClient({ apiKey: process.env.CURATOR_AI_API_KEY || "", baseURL: process.env.CURATOR_AI_BASE_URL || "http://inference-api.inference.svc.cluster.local:8080/v1", model });
   const source = audit.report.composer.missing.map((inputName) => ({
     inputName,

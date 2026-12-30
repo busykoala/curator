@@ -12,7 +12,7 @@ import { playlistDiscoveryJsonSchema,validatedDiscoveryOutput } from "../src/fea
 type ModelTarget={id:string;model:string;client:CuratorAiClient};
 type Check={name:string;passed:boolean;detail?:string};
 type Run={caseId:string;target:string;model:string;durationMs:number;usage?:AiResult<unknown>["usage"];valid:boolean;score:number;checks:Check[];output?:unknown;error?:string;sourceUrls?:string[]};
-const localKey=process.env.CURATOR_AI_API_KEY??"",model=process.env.CURATOR_AI_MODEL??"curator";
+const localKey=process.env.CURATOR_AI_API_KEY??"",model=process.env.CURATOR_AI_MODEL??"general";
 if(!localKey)throw new Error("CURATOR_AI_API_KEY is required");
 const local=new CuratorAiClient({apiKey:localKey,baseURL:process.env.CURATOR_AI_BASE_URL??"https://inference.blizzard.busykoala.io/v1",model});
 const targets:ModelTarget[]=[{id:"local",model,client:local}];
