@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build --webpack && npm run build:workers",
-    "build:workers": "esbuild src/worker.ts src/acquisition-worker.ts src/playlist-chat-worker.ts src/playlist-refresh-worker.ts --bundle --platform=node --format=esm --packages=external --outdir=.workers --out-extension:.js=.mjs",
+    "build:workers": "esbuild src/otel.ts src/worker.ts src/acquisition-worker.ts src/playlist-chat-worker.ts src/playlist-refresh-worker.ts --bundle --platform=node --format=esm --packages=external --outdir=.workers --out-extension:.js=.mjs",
     "start": "node scripts/start.mjs",
     "web": "next start -H 0.0.0.0 -p 3000",
     "worker": "tsx src/worker.ts",
@@ -19,6 +19,13 @@
     "evaluate:playlist-chat": "tsx scripts/evaluate-playlist-chat.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/core": "^3.2.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/instrumentation-undici": "^0.37.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
     "better-sqlite3": "13.2.0",
     "lucide-react": "1.98.0",
     "next": "16.5.3",

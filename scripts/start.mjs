@@ -2,15 +2,20 @@ import { spawn } from "node:child_process";
 
 const children = new Set();
 let stopping = false;
+function telemetryEnv(name) {
+  if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT) return {};
+  const preload = `--import=${new URL("../.workers/otel.mjs", import.meta.url).href}`;
+  return { OTEL_SERVICE_NAME: `curator-${name}`, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} ${preload}`.trim() };
+}
 function launch(name, command, args, restart = false, env = process.env) {
-  const child = spawn(command, args, { stdio: "inherit", env });
+  const child = spawn(command, args, { stdio: "inherit", env: { ...env, ...telemetryEnv(name) } });
   children.add(child);
   child.on("exit", (code, signal) => {
     children.delete(child);
     if (stopping) return;
     if (restart) {
-      console.error(`${name} exited (${code ?? signal}); restarting in 2 seconds`);
-      setTimeout(() => launch(name, command, args, true), 2_000);
+      console.error(JSON.stringify({ event: "child_restart", component: name, exit: code ?? signal, at: new Date().toISOString() }));
+      setTimeout(() => launch(name, command, args, true, env), 2_000);
       return;
     }
     stop(code ?? 1);
