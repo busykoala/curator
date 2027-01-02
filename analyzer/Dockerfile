@@ -14,6 +14,8 @@ RUN set -eu; base=https://essentia.upf.edu/models; \
     done; sha256sum -c models.sha256
 WORKDIR /app
 COPY app.py MODELS.md ./
+# Only needed to build; an intruder could install tools with it.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* && pip uninstall --yes pip setuptools wheel
 USER 1001:1001
 EXPOSE 8000
 CMD ["python", "/app/app.py"]
